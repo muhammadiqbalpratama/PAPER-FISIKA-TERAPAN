@@ -1,0 +1,295 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{siunitx}
+\usepackage{cite}
+\usepackage{textcomp}
+\usepackage{balance}
+\graphicspath{{./}{gambar/}}
+\sisetup{output-decimal-marker={,}}
+\raggedbottom
+
+\begin{document}
+
+\title{Analisis Dinamika Rotasi dan Simulasi Transien Start-Up pada Sistem Belt Conveyor dengan Variasi Beban dan Sudut Kemiringan}
+
+\author{
+\Normalsize{Muhammad Iqbal Pratama}\textsuperscript{1}\\
+\IEEEauthorblockA{\textit{Departemen Teknik Intrumentasi}\\
+\textit{Institut Teknologi Sepuluh Nopember}\\
+Surabaya, Indonesia\\
+2042261011@student.its.ac.id}
+\and
+\Normalsize{Indah Tri Aulia Zahra}\textsuperscript{2}\\
+\IEEEauthorblockA{\textit{Departemen Teknik Intrumentasi}\\
+\textit{Institut Teknologi Sepuluh Nopember}\\
+Surabaya, Indonesia\\
+2042261054@student.its.ac.id}
+\and
+\Normalsize{Ahmad Radhy, S.Si., M.si}\textsuperscript{3}\\
+\IEEEauthorblockA{\textit{Departemen Teknik Intrumentasi}\\
+\textit{Institut Teknologi Sepuluh Nopember}\\
+Surabaya, Indonesia\\
+ahmad.radhy@its.ac.id}
+}
+
+\maketitle
+
+\begin{abstract}
+Fase penyalaan awal (\textit{start-up}) pada sistem \textit{belt conveyor} merupakan kondisi operasi kritis karena torsi motor listrik harus mengatasi kelembaman putar (momen inersia) drum penggerak, drum pembalik, serta komponen gravitasi muatan secara bersamaan sebelum mencapai kecepatan kerja nominal. Paper ini menyusun model dinamika rotasi sumbu tetap yang terhubung dengan gerak translasi sabuk menggunakan parameter bilangan bulat agar mudah diverifikasi secara analitik maupun numerik melalui simulasi Python dan validasi silang MATLAB. Pengujian model dilakukan dengan memvariasikan massa beban muatan (\SI{20}{kg}, \SI{120}{kg}, dan \SI{320}{kg}) pada lintasan datar serta memvariasikan sudut kemiringan konveyor (\ang{-30}, \ang{0}, dan \ang{30}) pada beban tetap \SI{20}{kg} menuju kecepatan target \SI{12}{m/s}. Hasil simulasi menunjukkan bahwa kedua drum menyumbang massa ekuivalen rotasi sebesar \SI{60}{kg} (60\%, 30\%, dan 15\% dari total inersia efektif sistem). Peningkatan beban pada sudut \ang{0} menurunkan percepatan sabuk dari \SI{4}{m/s^2} menjadi \SI{2}{m/s^2} dan \SI{1}{m/s^2}, sehingga waktu pencapaian target meningkat dari \SI{3}{s} menjadi \SI{6}{s} dan \SI{12}{s}. Pada variasi kemiringan, lintasan menurun (\ang{-30}) mempercepat waktu \textit{start-up} menjadi \SI{2}{s} ($a=\SI{6}{m/s^2}$), sedangkan tanjakan (\ang{30}) memperlambat waktu \textit{start-up} menjadi \SI{6}{s} ($a=\SI{2}{m/s^2}$) dan menyerap 50\% usaha motor untuk melawan gaya gravitasi.
+\end{abstract}
+
+\begin{IEEEkeywords}
+belt conveyor, dinamika rotasi, load cell, momen inersia, rotary encoder, simulasi Python, waktu start-up.
+\end{IEEEkeywords}
+
+%=====================================================================
+\section{Pendahuluan}
+Sistem pengangkut bahan menggunakan sabuk (\textit{belt conveyor}) menjadi bagian utama dalam mengangkut material di sektor manufaktur, pertambangan, dan logistik otomatis. Dalam aplikasi industri, jalur konveyor tidak selalu dipasang mendatar, melainkan sering dirancang menanjak untuk memindahkan barang ke elevasi lebih tinggi atau menurun menuju stasiun pengemasan \cite{zeng}. Ketika sistem dinyalakan dari keadaan diam (\textit{start-up}), motor penggerak harus memutar dua buah drum utama, yaitu drum penggerak (\textit{drive pulley}) dan drum pembalik (\textit{tail pulley}), sekaligus menarik sabuk beserta muatan di atasnya hingga mencapai kecepatan operasi nominal \cite{guo,yuan}.
+
+Momen inersia rotasi drum dimasukkan ke dalam persamaan gerak konveyor sebagai massa ekuivalen $J/R^2$ \cite{zeng}; jika diabaikan dalam perancangan, total kelembaman sistem akan terhitung terlalu rendah sehingga waktu akselerasi dan beban torsi motor tidak dapat diprediksi secara akurat. Oleh karena itu, penelitian ini merumuskan tiga pertanyaan penelitian yang terukur:
+\begin{enumerate}
+\item Berapa besar kontribusi massa ekuivalen rotasi kedua drum terhadap total kelembaman efektif sistem pada berbagai tingkat pembebanan?
+\item Bagaimana pengaruh variasi massa beban (\SI{20}{kg}, \SI{120}{kg}, dan \SI{320}{kg}) serta variasi sudut kemiringan (\ang{-30}, \ang{0}, dan \ang{30}) terhadap percepatan linear ($a$), percepatan sudut ($\alpha$), dan waktu \textit{start-up} ($t_{target}$) menuju kecepatan kerja \SI{12}{m/s}?
+\item Bagaimana spesifikasi resolusi sensor \textit{rotary encoder} dan \textit{load cell} memengaruhi akurasi pemantauan kecepatan, estimasi beban, dan deteksi selip pada sabuk konveyor?
+\end{enumerate}
+
+%=====================================================================
+\section{Model Fisika dan Penurunan Persamaan}
+Sistem dimodelkan dalam bidang vertikal dengan domain dinamika rotasi sumbu tetap yang terkopel dengan gerak translasi sabuk, seperti ditunjukkan pada Gambar~\ref{fig:skema} \cite{halliday,modul}. Asumsi utama serta batas keberlakuan model meliputi: (a) sabuk bersifat tegar tanpa regangan elastis selama proses akselerasi; (b) kontak antara sabuk dan kedua drum berlangsung tanpa selip ($v = \omega R$ dan $a = \alpha R$), yang berlaku selama selisih tegangan sabuk $\Delta T$ tidak melampaui batas gesekan statis sabuk--puli ($\Delta T \le T_2(e^{\mu\beta}-1)$); (c) arah pergerakan sabuk maju sepanjang kemiringan $\theta$ ditetapkan sebagai sumbu positif, dengan sudut tanjakan $\theta > 0$ dan turunan $\theta < 0$; serta (d) model berlaku pada fase akselerasi $0 \le v \le v_{target}$. Nilai parameter pada Tabel~\ref{tab:param} ditetapkan sebagai bilangan bulat asumsi perancangan agar setiap langkah perhitungan dapat diverifikasi secara manual. Asumsi sabuk tegar lebih sederhana dibandingkan model viskoelastis pada studi konveyor jarak jauh \cite{guo,zeng,yuan}, sehingga berfokus pada dinamika rata-rata transien \textit{start-up} tanpa memodelkan gelombang tegangan longitudinal.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{fig1_skema.pdf}
+\caption{Skema sistem \textit{belt conveyor} pada lintasan miring bersudut $\theta$: torsi motor $\tau_{motor}$ pada \textit{drive pulley}, torsi gesek bantalan $\tau_{gesek}$, serta gaya berat $mg$ beserta komponen sejajar lintasan $mg\sin\theta$.}
+\label{fig:skema}
+\end{figure}
+
+\subsection{Momen Inersia dan Massa Ekuivalen Rotasi}
+Kedua drum dimodelkan sebagai silinder pejal homogen berjari-jari $R=\SI{0,2}{m}$ dan bermassa masing-masing $m_1=m_2=\SI{60}{kg}$. Momen inersia terhadap sumbu pusat massa masing-masing drum adalah:
+\begin{equation}
+I_1=I_2=\tfrac{1}{2}mR^2=\tfrac{1}{2}(60)(0{,}2)^2=\SI{1,2}{kg.m^2}
+\label{eq:inertia}
+\end{equation}
+
+\begin{table}[H]
+\caption{Parameter Fisis Sistem Belt Conveyor (Nilai Asumsi Perancangan)}
+\label{tab:param}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\columnwidth}{@{}l c c X@{}}
+\toprule
+Parameter & Simbol & Nilai & Keterangan \\
+\midrule
+Jari-jari puli & $R$ & \SI{0,2}{m} & Asumsi perancangan \\
+Massa \textit{drive pulley} & $m_1$ & \SI{60}{kg} & Silinder baja pejal \\
+Massa \textit{tail pulley} & $m_2$ & \SI{60}{kg} & Silinder baja pejal \\
+Massa sabuk & $m_{sabuk}$ & \SI{20}{kg} & Sabuk karet industri \\
+Torsi motor & $\tau_{motor}$ & \SI{84}{N.m} & Keluaran \textit{gearbox} \\
+Torsi gesek bantalan & $\tau_{gesek}$ & \SI{4}{N.m} & Asumsi rugi poros \\
+Kecepatan target & $v_{target}$ & \SI{12}{m/s} & Operasi nominal \\
+Percepatan gravitasi & $g$ & \SI{10}{m/s^2} & Standar pembulatan \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Total momen inersia rotasi sistem adalah $I_{total}=I_1+I_2=\SI{2,4}{kg.m^2}$. Ketika ditransformasikan ke dalam kerangka gerak translasi sabuk, kelembaman putar kedua drum menyumbang massa ekuivalen rotasi sebesar:
+\begin{equation}
+m_{rotasi}=\frac{I_{total}}{R^2}=\frac{2{,}4}{(0{,}2)^2}=\SI{60}{kg}
+\label{eq:mrot}
+\end{equation}
+
+\begin{figure}[H]
+\centering
+\IfFileExists{Screenshot 2026-12-14 182336.png}{\includegraphics[width=0.95\columnwidth]{Screenshot 2026-12-14 182336.png}}{\fbox{\parbox{0.92\columnwidth}{\centering\vspace{0.8cm}[Tempat Gambar Hasil Terminal Parameter Fisis --- \texttt{terminal\_tabel1.png}]\vspace{0.8cm}}}}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\IfFileExists{1p.png}{\includegraphics[width=0.95\columnwidth]{1p.png}}{\fbox{\parbox{0.92\columnwidth}{\centering\vspace{1.2cm}[Tempat Gambar Kode Python Parameter Fisis --- \texttt{kode\_tabel1.png}]\vspace{1.2cm}}}}
+\caption{Implementasi kode Python dan keluaran terminal untuk definisi parameter fisis sistem (Tabel~\ref{tab:param}).}
+\label{fig:kode_t1}
+\end{figure}
+
+\subsection{Persamaan Gerak Terkopel Translasi--Rotasi}
+Tinjau persamaan gerak rotasi gabungan kedua drum dan persamaan gerak translasi gabungan sabuk serta beban ($m_{lurus}=M_{beban}+m_{sabuk}$) sepanjang bidang miring bersudut $\theta$:
+\begin{align}
+\tau_{motor}-\tau_{gesek}-\Delta T\cdot R &= I_{total}\alpha \label{eq:rot}\\
+\Delta T - F_{gravitasi} &= m_{lurus}a \label{eq:trans}
+\end{align}
+dengan $\Delta T = T_1 - T_2$ menyatakan selisih tegangan sisi tarik dan sisi kendur sabuk, gaya tarik efektif motor $F_{motor}$, serta komponen gaya gravitasi sejajar lintasan $F_{gravitasi}$:
+\begin{align}
+F_{motor}&=\frac{\tau_{motor}-\tau_{gesek}}{R}=\frac{84-4}{0{,}2}=\SI{400}{N} \label{eq:fmotor}\\
+F_{gravitasi}&=m_{lurus}\,g\sin\theta \label{eq:fgrav}
+\end{align}
+Dengan membagi Persamaan~(\ref{eq:rot}) dengan $R$, menyubstitusikan kendala kinematika tanpa selip $\alpha=a/R$, serta menjumlahkannya dengan Persamaan~(\ref{eq:trans}), variabel internal $\Delta T$ saling mengeliminasi:
+\begin{equation}
+F_{motor}-F_{gravitasi}=\left(m_{lurus}+\frac{I_{total}}{R^2}\right)a=M_{total}a
+\label{eq:coupled}
+\end{equation}
+dengan massa total efektif $M_{total}=m_{lurus}+m_{rotasi}=M_{beban}+\SI{80}{kg}$. Dari Persamaan~(\ref{eq:coupled}), diperoleh percepatan linear, percepatan sudut, waktu mencapai kecepatan target $v_{target}=\SI{12}{m/s}$, serta tegangan sabuk dinamis $\Delta T$:
+\begin{align}
+a &= \frac{F_{motor}-F_{gravitasi}}{M_{total}}, & \alpha &= \frac{a}{R} \label{eq:a}\\
+t_{target} &= \frac{v_{target}}{a}, & \Delta T &= F_{gravitasi}+m_{lurus}a \label{eq:tdt}
+\end{align}
+
+%=====================================================================
+\section{Implementasi Python dan Verifikasi Model}
+Model persamaan (\ref{eq:inertia})--(\ref{eq:tdt}) diimplementasikan ke dalam skrip Python modular (\texttt{simulasi\_conveyor.py}) menggunakan integrasi numerik langkah waktu tetap ($\Delta t=\SI{0,001}{s}$) selama durasi simulasi \SI{14}{s}. Kecepatan sabuk dibatasi pada $v_{target}$ setelah target tercapai (asumsi pengendali kecepatan aktif). Seluruh parameter ditempatkan pada blok konfigurasi di awal skrip agar mudah diubah dan direproduksi kembali. Untuk memastikan keandalan program, dilakukan empat pengujian verifikasi:
+\begin{enumerate}
+\item \textit{Pembanding analitik tertutup:} Pada skenario beban \SI{20}{kg} dan tanjakan $\theta=\ang{30}$ ($m_{lurus}=\SI{40}{kg}$, $M_{total}=\SI{100}{kg}$, $\sin\ang{30}=0{,}5$), gaya gravitasi penahan bernilai $F_{gravitasi}=40\times10\times0{,}5=\SI{200}{N}$ sehingga gaya bersihnya $F_{bersih}=\SI{200}{N}$. Percepatan analitik adalah $a=200/100=\SI{2}{m/s^2}$, waktu pencapaian kecepatan kerja $t_{target}=12/2=\SI{6}{s}$, dan jarak tempuh $s=\tfrac{1}{2}(2)(6)^2=\SI{36}{m}$. Integrasi numerik Python menghasilkan $t_{target}=\SI{6,000}{s}$ dan $s=\SI{36,000}{m}$ (galat relatif 0,00\%). Gambar~\ref{fig:verif}(a) menunjukkan kurva numerik berhimpit dengan kurva analitik, dan Gambar~\ref{fig:verif}(b) menunjukkan galat mutlak kecepatan maksimum hanya sekitar \SI{e-12}{m/s} (galat pembulatan titik-mengambang).
+\item \textit{Uji kekekalan usaha dan energi:} Selama fase akselerasi \SI{6}{s} ($s=\SI{36}{m}$), total usaha bersih motor sebesar $W_{motor}=400\times36=\SI{14400}{J}$ tepat terdistribusi menjadi energi kinetik translasi $E_{k,tr}=\tfrac{1}{2}(40)(12)^2=\SI{2880}{J}$, energi kinetik rotasi dua drum $E_{k,rot}=\tfrac{1}{2}(2{,}4)(60)^2=\SI{4320}{J}$, dan energi potensial gravitasi $E_p=200\times36=\SI{7200}{J}$. Sisa neraca energi bernilai \SI{0}{J} (presisi mesin), seperti terlihat pada Gambar~\ref{fig:energi}(a) ketika kurva jumlah energi berhimpit dengan $W_{motor}$.
+\item \textit{Uji reduksi kasus batas ($I_{total}\to0$):} Ketika massa kedua drum diatur mendekati nol pada lintasan datar, Persamaan~(\ref{eq:a}) tereduksi tepat menjadi hukum II Newton gerak lurus murni $a=F_{motor}/m_{lurus}$.
+\item \textit{Validasi silang independen MATLAB (\texttt{validasi\_conveyor.m}):} Sebagai pembanding lintas perangkat lunak, sistem persamaan terkopel (\ref{eq:rot})--(\ref{eq:trans}) diselesaikan secara simultan dalam bentuk matriks linear untuk menghitung $[a,\,\alpha,\,\Delta T]^T$ secara langsung (tanpa memakai rumus akhir Persamaan~(\ref{eq:a})--(\ref{eq:tdt})) dan diintegrasikan memakai penyelesai adaptif \texttt{ode45} dengan deteksi kejadian $v=v_{target}$. Seluruh enam skenario pada Tabel~\ref{tab:beban} dan Tabel~\ref{tab:sudut} memenuhi kriteria $|a_{\mathrm{MATLAB}}-a_{\mathrm{Python}}|<\SI{e-9}{m/s^2}$, $|t_{\mathrm{ode45}}-t_{\mathrm{Python}}|<\SI{e-4}{s}$, serta sisa neraca energi $<\SI{e-6}{J}$, sebagaimana ditampilkan pada Gambar~\ref{fig:matlab}.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{fig6_verifikasi.pdf}
+\caption{Verifikasi model pada beban \SI{20}{kg}, $\theta=\ang{30}$: (a) kecepatan numerik terhadap solusi analitik; (b) galat mutlak kecepatan.}
+\label{fig:verif}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\IfFileExists{Figure_kon.matlab.pdf}{\includegraphics[width=\columnwidth]{Figure_kon.matlab.pdf}}{\fbox{\parbox{0.95\columnwidth}{\centering [Jalankan \texttt{validasi\_conveyor.m} di MATLAB untuk menghasilkan \texttt{Figure\_kon.matlab.pdf}]}}}
+\caption{Validasi silang MATLAB: kecepatan sabuk terhadap waktu. Garis menunjukkan solusi analitik dan titik menandai waktu pencapaian $v_{target}$ dari \texttt{ode45}: (a) variasi massa beban pada $\theta=\ang{0}$; (b) variasi sudut kemiringan pada $M_{beban}=\SI{20}{kg}$.}
+\label{fig:matlab}
+\end{figure}
+
+%=====================================================================
+\section{Hasil Eksperimen Numerik dan Pembahasan}
+Eksperimen numerik terkontrol dijalankan dalam dua kelompok pengujian terpisah (satu parameter diubah sementara parameter lainnya ditahan konstan) untuk mengevaluasi pengaruh massa beban dan sudut kemiringan lintasan.
+
+\begin{table}[H]
+\caption{Hasil Simulasi Variasi Massa Beban ($\theta=\ang{0}$, $F_{bersih}=\SI{400}{N}$)}
+\label{tab:beban}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Skenario & $M_{beban}$ & $M_{total}$ & $a$ & $\alpha$ & $t_{target}$ \\
+ & (kg) & (kg) & (m/s$^2$) & (rad/s$^2$) & (s) \\
+\midrule
+Ringan & 20  & 100 & 4 & 20 & 3 \\
+Sedang & 120 & 200 & 2 & 10 & 6 \\
+Berat  & 320 & 400 & 1 & 5  & 12 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\IfFileExists{2p.png}{\includegraphics[width=0.95\columnwidth]{2p.png}}{\fbox{\parbox{0.92\columnwidth}{\centering\vspace{1.2cm}[Tempat Gambar Kode Python Variasi Beban --- \texttt{kode\_tabel2.png}]\vspace{1.2cm}}}}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\IfFileExists{Screenshot 2026-12-14 182548.png}{\includegraphics[width=0.95\columnwidth]{Screenshot 2026-12-14 182548.png}}{\fbox{\parbox{0.92\columnwidth}{\centering\vspace{0.8cm}[Tempat Gambar Hasil Terminal Variasi Beban --- \texttt{terminal\_tabel2.png}]\vspace{0.8cm}}}}
+\caption{Implementasi kode Python dan keluaran terminal untuk simulasi variasi massa beban (Tabel~\ref{tab:beban}).}
+\label{fig:kode_t2}
+\end{figure}
+
+Berdasarkan Tabel~\ref{tab:beban} dan Gambar~\ref{fig:vbeban}, penambahan massa beban dari \SI{20}{kg} menjadi \SI{120}{kg} dan \SI{320}{kg} meningkatkan massa total efektif sistem secara kelipatan dua (\SI{100}{kg}, \SI{200}{kg}, dan \SI{400}{kg}). Kontribusi massa ekuivalen rotasi kedua drum sebesar \SI{60}{kg} merepresentasikan 60\%, 30\%, dan 15\% dari total kelembaman efektif masing-masing skenario. Sesuai hukum II Newton rotasi--translasi, percepatan linear turun berbanding terbalik dari \SI{4}{m/s^2} menjadi \SI{2}{m/s^2} dan \SI{1}{m/s^2} ($\alpha$ turun dari \SI{20}{rad/s^2} menjadi \SI{10}{rad/s^2} dan \SI{5}{rad/s^2}), sehingga waktu yang dibutuhkan sabuk untuk mencapai kecepatan nominal \SI{12}{m/s} ($\omega=\SI{60}{rad/s}$) meningkat proporsional dari \SI{3}{s} menjadi \SI{6}{s} dan \SI{12}{s}. Kemiringan garis pada Gambar~\ref{fig:vbeban} sama dengan percepatan $a$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\columnwidth]{fig2_v_beban.pdf}
+\caption{Kecepatan sabuk terhadap waktu untuk variasi massa beban pada lintasan datar. Titik hitam menandai saat $v=v_{target}$.}
+\label{fig:vbeban}
+\end{figure}
+
+\begin{table}[H]
+\caption{Hasil Simulasi Variasi Kemiringan ($M_{beban}=\SI{20}{kg}$, $M_{total}=\SI{100}{kg}$)}
+\label{tab:sudut}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Lintasan & $\theta$ & $F_{grav}$ & $F_{bersih}$ & $a$ & $\alpha$ & $t_{target}$ \\
+ & (\si{\degree}) & (N) & (N) & (m/s$^2$) & (rad/s$^2$) & (s) \\
+\midrule
+Menurun  & $-30$ & $-200$ & 600 & 6 & 30 & 2 \\
+Datar    & $0$   & $0$    & 400 & 4 & 20 & 3 \\
+Menanjak & $+30$ & $+200$ & 200 & 2 & 10 & 6 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\IfFileExists{tabel IIIp.png}{\includegraphics[width=0.95\columnwidth]{tabel IIIp.png}}{\fbox{\parbox{0.92\columnwidth}{\centering\vspace{0.8cm}[Tempat Gambar Hasil Terminal Variasi Kemiringan --- \texttt{terminal\_tabel3.png}]\vspace{0.8cm}}}}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\IfFileExists{Screenshot 2026-12-14 182134.png}{\includegraphics[width=0.95\columnwidth]{Screenshot 2026-12-14 182134.png}}{\fbox{\parbox{0.92\columnwidth}{\centering\vspace{1.2cm}[Tempat Gambar Kode Python Variasi Kemiringan --- \texttt{kode\_tabel3.png}]\vspace{1.2cm}}}}
+\caption{Implementasi kode Python dan keluaran terminal untuk simulasi variasi sudut kemiringan (Tabel~\ref{tab:sudut}).}
+\label{fig:kode_t3}
+\end{figure}
+
+Tabel~\ref{tab:sudut} dan Gambar~\ref{fig:vsudut} memperlihatkan dampak signifikan orientasi sudut lintasan. Pada posisi menurun (\ang{-30}), komponen gaya berat sabuk dan muatan sebesar \SI{200}{N} searah dengan arah gerak sehingga memperbesar gaya bersih menjadi \SI{600}{N} dan memangkas waktu \textit{start-up} menjadi hanya \SI{2}{s} ($\alpha=\SI{30}{rad/s^2}$). Sebaliknya, pada posisi menanjak (\ang{30}), gaya gravitasi \SI{200}{N} melawan tarikan motor sehingga gaya bersih menyusut menjadi \SI{200}{N} dan waktu akselerasi melambat tiga kali lipat menjadi \SI{6}{s} ($\alpha=\SI{10}{rad/s^2}$). Ringkasan kedua kelompok pengujian ditampilkan pada Gambar~\ref{fig:rangkum}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\columnwidth]{fig3_v_sudut.pdf}
+\caption{Kecepatan sabuk terhadap waktu untuk variasi sudut kemiringan pada beban \SI{20}{kg}.}
+\label{fig:vsudut}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{fig4_rangkuman.pdf}
+\caption{Ringkasan percepatan $a$ dan waktu pencapaian target $t_{target}$: (a) variasi massa beban pada $\theta=\ang{0}$; (b) variasi sudut kemiringan pada $M_{beban}=\SI{20}{kg}$.}
+\label{fig:rangkum}
+\end{figure}
+
+Pada kondisi menanjak \ang{30} hingga detik ke-6, porsi energi terbesar (50\% atau \SI{7200}{J}) digunakan untuk menaikkan energi potensial gravitasi, diikuti energi kinetik rotasi kedua drum sebesar 30\% (\SI{4320}{J}), serta energi kinetik translasi sabuk dan barang sebesar 20\% (\SI{2880}{J}), sebagaimana ditunjukkan pada Gambar~\ref{fig:energi}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{fig5_energi.pdf}
+\caption{Neraca energi pada lintasan menanjak \ang{30} (beban \SI{20}{kg}): (a) usaha motor dan komponen energi terhadap waktu; (b) distribusi energi pada $t=\SI{6}{s}$.}
+\label{fig:energi}
+\end{figure}
+
+%=====================================================================
+\section{Integrasi Sistem Instrumentasi Industri}
+Validitas asumsi gerak menggelinding tanpa selip ($v=\omega R$) dan perkiraan beban operasi pada pabrik dipantau melalui arsitektur instrumentasi yang terdiri atas dua sensor \textit{incremental rotary encoder} dan satu transduser sel beban (\textit{load cell}) \cite{zeng,bortnowski}:
+\begin{itemize}
+\item \textbf{Rantai pengukuran kecepatan dan deteksi selip:} Encoder pertama dipasang pada poros \textit{drive pulley} untuk membaca kecepatan sudut penggerak $\omega_1$, sedangkan encoder kedua dipasang pada poros bebas \textit{tail pulley} untuk mengukur kecepatan sabuk aktual $\omega_2$. Dalam kondisi normal pada kecepatan kerja, kedua sensor membaca nilai identik $\omega_1=\omega_2=\SI{60}{rad/s}$. Apabila terjadi selip saat menanjak (\ang{30}) atau start beban berat, terbaca selisih $\omega_1>\omega_2$ yang memicu alarm proteksi motor serta penyesuaian tegangan sabuk.
+\item \textbf{Analisis resolusi dan batas ukur encoder:} Dengan menggunakan encoder optik beresolusi 500 pulsa/putaran (2000 pulsa/putaran pada pembacaan kuadratur $\times4$), resolusi sudut minimum adalah $\Delta\theta=2\pi/2000=\SI{3,14e-3}{rad}$ atau setara pergeseran sabuk $\Delta s=R\,\Delta\theta=\SI{0,63}{mm}$. Pada periode pencuplikan kontroler $T_s=\SI{10}{ms}$ (\SI{100}{Hz}), galat kuantisasi kecepatan adalah $\Delta v=\Delta s/T_s=\SI{0,063}{m/s}$ (0,52\% dari kecepatan target \SI{12}{m/s}). Oleh karena itu, batas ambang deteksi selip ditetapkan sebesar \SI{0,25}{m/s} (empat kali lipat batas derau kuantisasi) guna mencegah alarm palsu akibat getaran mekanis. Ambang ini efektif menangkap selip geser (\textit{sliding}); selip elastis pada busur kontak berorde sepersepuluh milimeter per detik \cite{bortnowski}, jauh di bawah resolusi encoder ini, sehingga tidak menimbulkan trip palsu. Gambar~\ref{fig:encoder} menunjukkan bahwa encoder 500 PPR berada jauh di bawah ambang tersebut, sedangkan encoder 100 PPR ($\Delta v = \SI{0,314}{m/s}$) melampaui ambang sehingga tidak layak digunakan.
+\item \textbf{Rantai pengukuran massa beban (\textit{load cell}):} Satu unit \textit{strain-gauge load cell} (rentang ukur \SI{0}{kg}--\SI{500}{kg}, akurasi $\pm 0{,}1\%$ FS atau $\pm\SI{0,5}{kg}$) yang terhubung ke transmiter \SI{4}{mA}--\SI{20}{mA} dipasang di bawah rangka penopang (\textit{weigh idler}) zona pemuatan untuk mengukur massa beban $M_{beban}$ secara waktu nyata. Sinyal massa ini digunakan oleh PLC/VFD untuk menghitung kompensasi torsi gravitasi $F_{gravitasi} = (M_{beban}+m_{sabuk})g\sin\theta$ secara umpan-maju (\textit{feedforward}) serta mengaktifkan profil akselerasi bertahap secara otomatis apabila beban terdeteksi melebihi \SI{320}{kg}.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\columnwidth]{fig7_encoder.pdf}
+\caption{Galat kuantisasi kecepatan $\Delta v$ terhadap resolusi encoder (pembacaan kuadratur $\times4$, $T_s=\SI{10}{ms}$) dibandingkan dengan ambang deteksi selip \SI{0,25}{m/s}.}
+\label{fig:encoder}
+\end{figure}
+
+%=====================================================================
+\section{Kesimpulan dan Rekomendasi}
+Model dinamika rotasi sumbu tetap terkopel translasi berhasil memprediksi perilaku transien \textit{start-up} sistem \textit{belt conveyor} dengan kesesuaian 100\% terhadap solusi analitik, kekekalan energi, dan validasi silang MATLAB \texttt{ode45}. Menjawab ketiga rumusan masalah penelitian: (1) kelembaman putar dua buah drum (masing-masing \SI{60}{kg}) menyumbang massa ekuivalen rotasi sebesar \SI{60}{kg} (60\%, 30\%, dan 15\% dari total kelembaman efektif pada beban \SI{20}{kg}, \SI{120}{kg}, dan \SI{320}{kg}) serta menyerap 30\% energi total (\SI{4320}{J}) pada operasi menanjak \ang{30}; (2) peningkatan beban hingga \SI{320}{kg} memperlambat waktu \textit{start-up} empat kali lipat menjadi \SI{12}{s} ($a=\SI{1}{m/s^2}$, $\alpha=\SI{5}{rad/s^2}$), sedangkan tanjakan \ang{30} memperlambat waktu \textit{start-up} menjadi \SI{6}{s} ($a=\SI{2}{m/s^2}$, $\alpha=\SI{10}{rad/s^2}$) dengan 50\% usaha motor terserap untuk energi potensial gravitasi; dan (3) kombinasi \textit{load cell} (\SI{0}{kg}--\SI{500}{kg}) dan pasangan \textit{rotary encoder} minimal \SI{500}{PPR} ($\Delta v=\SI{0,063}{m/s}$) mampu mendeteksi selip geser secara akurat pada ambang \SI{0,25}{m/s}. Berdasarkan temuan kuantitatif tersebut, direkomendasikan penerapan pengasutan bertahap (\textit{soft-starter} atau VFD dengan kurva akselerasi S-curve) apabila \textit{load cell} mendeteksi beban $\geq\SI{320}{kg}$ atau pada lintasan menanjak $\theta \geq \ang{15}$, serta pemasangan \textit{rotary encoder} $\geq\SI{500}{PPR}$ pada kedua poros drum untuk proteksi selip waktu nyata.
+
+%=====================================================================
+\begin{thebibliography}{00}
+\bibitem{guo} Y. Guo and F. Wang, ``Multi body dynamic equations of belt conveyor and the reasonable starting mode,'' \textit{Symmetry}, vol. 12, no. 9, Art. no. 1489, 2020, doi: 10.3390/sym12091489.
+\bibitem{zeng} F. Zeng, C. Yan, Q. Wu, and T. Wang, ``Dynamic behaviour of a conveyor belt considering non-uniform bulk material distribution for speed control,'' \textit{Appl. Sci.}, vol. 10, no. 13, Art. no. 4436, 2020, doi: 10.3390/app10134436.
+\bibitem{yuan} Y. Yuan, J. Kou, and L. Zhou, ``Analysis of new starting curve and dynamic characteristics of long-distance belt conveyors,'' \textit{J. Mech. Transm.}, vol. 50, no. 1, pp. 155--162, 2026, doi: 10.16578/j.issn.1004.2539.2026.01.019.
+\bibitem{bortnowski} P. Bortnowski, L. Gładysiewicz, R. Król, and M. Ozdoba, ``Tests of belt linear speed for identification of frictional contact phenomena,'' \textit{Sensors}, vol. 20, no. 20, Art. no. 5816, 2020, doi: 10.3390/s20205816.
+\bibitem{halliday} D. Halliday, R. Resnick, and J. Walker, \textit{Fundamentals of Physics}, 11th ed. Hoboken, NJ, USA: Wiley, 2018.
+\bibitem{modul} A. Radhy, \textit{Modul Fisika Terapan --- Part 1: Dinamika Rotasi}, Edisi 1.0. Surabaya, Indonesia: Departemen Teknik Instrumentasi, Fakultas Vokasi ITS, 2026.
+\end{thebibliography}
+
+\end{document}
