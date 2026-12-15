@@ -18,4 +18,4 @@ Repositori ini berisi kode simulasi numerik, skrip visualisasi grafik, serta dok
 
 ## Penulis
 * **Muhammad Iqbal Pratama** - Institut Teknologi Sepuluh Nopember (ITS)
-*
+* **Indah Tri Aulia Zahra** - Institut Teknologi Sepuluh Nopember (ITS)
